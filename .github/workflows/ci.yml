@@ -50,7 +50,6 @@ jobs:
         run: python -m eval.run_evals --mode offline
 
       - name: Run live ADK AgentEvaluator (when GOOGLE_API_KEY secret is configured)
-        if: ${{ secrets.GOOGLE_API_KEY != '' }}
         env:
           GOOGLE_API_KEY: ${{ secrets.GOOGLE_API_KEY }}
           SECRET_BACKEND: env
@@ -58,9 +57,13 @@ jobs:
           PII_REDACTION_BACKEND: local
           OTEL_EXPORTER: none
         run: |
-          adk eval kitchen_concierge eval/kitchen_concierge.evalset.json \
-            --config_file_path eval/eval_config.json \
-            --print_detailed_results
+          if [ -n "$GOOGLE_API_KEY" ]; then
+            adk eval kitchen_concierge eval/kitchen_concierge.evalset.json \
+              --config_file_path eval/eval_config.json \
+              --print_detailed_results
+          else
+            echo "Skipping live ADK eval (GOOGLE_API_KEY secret not configured)."
+          fi
 
   terraform-validate:
     name: Terraform IaC Format & Syntax Validation
