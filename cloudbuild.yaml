@@ -1,0 +1,54 @@
+# Google Cloud Build CI/CD pipeline for Kitchen Concierge
+# Runs linting, tests, golden evals, container build, and Cloud Run deployment.
+substitutions:
+  _REGION: us-central1
+  _SERVICE_NAME: kitchen-concierge
+  _REPO_NAME: kitchen-concierge
+
+steps:
+  - name: python:3.12-slim
+    id: test-and-eval
+    entrypoint: bash
+    args:
+      - -c
+      - |
+        pip install --no-cache-dir -e ".[dev]"
+        ruff check kitchen_concierge tests eval
+        ENVIRONMENT=test pytest
+        ENVIRONMENT=test python -m eval.run_evals --mode offline
+
+  - name: gcr.io/cloud-builders/docker
+    id: build-image
+    waitFor: ["test-and-eval"]
+    args:
+      - build
+      - -t
+      - "${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPO_NAME}/${_SERVICE_NAME}:${SHORT_SHA}"
+      - -t
+      - "${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPO_NAME}/${_SERVICE_NAME}:latest"
+      - .
+
+  - name: gcr.io/cloud-builders/docker
+    id: push-image
+    waitFor: ["build-image"]
+    args:
+      - push
+      - "--all-tags"
+      - "${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPO_NAME}/${_SERVICE_NAME}"
+
+  - name: gcr.io/google.com/cloudsdktool/cloud-sdk
+    id: deploy-cloud-run
+    waitFor: ["push-image"]
+    entrypoint: gcloud
+    args:
+      - run
+      - deploy
+      - "${_SERVICE_NAME}"
+      - "--image=${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPO_NAME}/${_SERVICE_NAME}:${SHORT_SHA}"
+      - "--region=${_REGION}"
+      - "--platform=managed"
+      - "--no-allow-unauthenticated"
+
+images:
+  - "${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPO_NAME}/${_SERVICE_NAME}:${SHORT_SHA}"
+  - "${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPO_NAME}/${_SERVICE_NAME}:latest"

@@ -1,0 +1,11 @@
+# Copy to terraform.tfvars (gitignored) and set your GCP project ID.
+project_id            = "your-gcp-project-id"
+region                = "us-central1"
+environment           = "production"
+service_name          = "kitchen-concierge"
+container_image       = "us-central1-docker.pkg.dev/your-gcp-project-id/kitchen-concierge/kitchen-concierge:latest"
+model_fast            = "gemini-4-hydrogen"
+model_reasoning       = "gemini-4-neon"
+model_frontier        = "gemini-4-carbon"
+max_grocery_order_usd = 150
+firestore_location    = "us-central1"

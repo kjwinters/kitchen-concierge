@@ -1,0 +1,56 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "kitchen-concierge"
+version = "1.0.0"
+description = "Multi-agent Google ADK Kitchen Concierge for pantry-aware, time-budgeted meal planning, allergen safety, and HITL-protected grocery fulfillment."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "Apache-2.0" }
+authors = [
+    { name = "kjwinters" },
+]
+dependencies = [
+    "google-adk[db,eval]>=2.17.0",
+    "pydantic>=2.10.0",
+    "pydantic-settings>=2.7.0",
+    "structlog>=25.1.0",
+    "opentelemetry-api>=1.30.0",
+    "opentelemetry-sdk>=1.30.0",
+    "opentelemetry-exporter-gcp-trace>=1.9.0",
+    "google-cloud-secret-manager>=2.22.0",
+    "google-cloud-dlp>=3.25.0",
+    "google-cloud-firestore>=2.19.0",
+    "aiosqlite>=0.20.0",
+    "python-dotenv>=1.0.1",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.3.0",
+    "pytest-asyncio>=0.25.0",
+    "ruff>=0.9.0",
+]
+
+[project.scripts]
+kitchen-concierge = "kitchen_concierge.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["kitchen_concierge"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests", "eval"]
+python_files = ["test_*.py"]
+addopts = "-v --tb=short"
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+ignore = ["E501"]

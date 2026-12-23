@@ -1,0 +1,40 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+dist/
+build/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+
+# Local environment & secrets (NEVER commit real secrets)
+.env
+.env.local
+.env.*.local
+*.pem
+*.key
+credentials*.json
+service-account*.json
+
+# Local runtime databases & artifacts
+data/*.db
+data/*.db-journal
+data/*.sqlite
+*.sqlite3
+.adk/
+
+# Terraform state & local plugins
+deployment/terraform/.terraform/
+deployment/terraform/*.tfstate
+deployment/terraform/*.tfstate.*
+deployment/terraform/*.tfvars
+!deployment/terraform/terraform.tfvars.example
+deployment/terraform/.terraform.lock.hcl
+
+# OS / IDE
+.DS_Store
+.vscode/
+.idea/
