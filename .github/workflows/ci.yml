@@ -1,0 +1,85 @@
+name: Kitchen Concierge CI & AgentOps Evals
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  lint-test-and-eval:
+    name: Lint, Unit/Integration Tests & Golden Eval Suite
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+
+      - name: Install dependencies
+        run: uv pip install --system -e ".[dev]"
+
+      - name: Run Ruff static analysis & formatting checks
+        run: ruff check kitchen_concierge tests eval
+
+      - name: Run unit, integration, security & golden evaluation test suite
+        env:
+          SECRET_BACKEND: env
+          STORAGE_BACKEND: sqlite
+          PII_REDACTION_BACKEND: local
+          OTEL_EXPORTER: none
+          ENVIRONMENT: test
+        run: pytest
+
+      - name: Run offline golden evaluation suite report
+        env:
+          SECRET_BACKEND: env
+          STORAGE_BACKEND: sqlite
+          PII_REDACTION_BACKEND: local
+          OTEL_EXPORTER: none
+          ENVIRONMENT: test
+        run: python -m eval.run_evals --mode offline
+
+      - name: Run live ADK AgentEvaluator (when GOOGLE_API_KEY secret is configured)
+        if: ${{ secrets.GOOGLE_API_KEY != '' }}
+        env:
+          GOOGLE_API_KEY: ${{ secrets.GOOGLE_API_KEY }}
+          SECRET_BACKEND: env
+          STORAGE_BACKEND: sqlite
+          PII_REDACTION_BACKEND: local
+          OTEL_EXPORTER: none
+        run: |
+          adk eval kitchen_concierge eval/kitchen_concierge.evalset.json \
+            --config_file_path eval/eval_config.json \
+            --print_detailed_results
+
+  terraform-validate:
+    name: Terraform IaC Format & Syntax Validation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.9.8"
+
+      - name: Check Terraform formatting
+        working-directory: deployment/terraform
+        run: terraform fmt -check -recursive
+
+      - name: Initialize Terraform (without remote backend) & validate
+        working-directory: deployment/terraform
+        run: |
+          terraform init -backend=false
+          terraform validate
