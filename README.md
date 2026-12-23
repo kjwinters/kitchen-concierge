@@ -12,17 +12,17 @@ It runs **out of the box locally** (ADK Web UI / CLI + SQLite persistent storage
 flowchart TD
     User([User Query]) --> Guardrails[KitchenPolicyGuardrailPlugin\nPrompt Injection · Allergen & Spending Gates]
     Guardrails --> Obs[ObservabilityAndAuditPlugin\nOTel Spans · Structlog JSON · Intent vs Outcome · PII Redaction]
-    Obs --> Coord[kitchen_concierge_coordinator\nGemini 2.5 Flash · Global Constitution]
+    Obs --> Coord[kitchen_concierge_coordinator\nGemini 4 Hydrogen · Global Constitution]
 
     Coord -->|Meal Planning| Seq[meal_planning_pipeline\nSequentialAgent]
-    Seq --> Analyst[pantry_and_constraint_analyst\nGemini 2.5 Flash]
+    Seq --> Analyst[pantry_and_constraint_analyst\nGemini 4 Hydrogen]
     Analyst -->|state: pantry_analysis| Loop[recipe_design_and_critique_loop\nLoopAgent · max_iterations=2]
-    Loop --> Chef[executive_chef_planner\nGemini 2.5 Pro · Reasoning Tier]
-    Chef -->|state: draft_recipe| Critic[culinary_safety_and_feasibility_critic\nGemini 2.5 Flash · Self-Eval Critic]
+    Loop --> Chef[executive_chef_planner\nGemini 4 Neon · Reasoning Tier]
+    Chef -->|state: draft_recipe| Critic[culinary_safety_and_feasibility_critic\nGemini 4 Hydrogen · Self-Eval Critic]
     Critic -->|rejected: critic_feedback| Chef
     Critic -->|approved: escalate=True| Coord
 
-    Coord -->|Pantry Mutations / Grocery Orders| Fulfill[fulfillment_and_pantry_executor\nGemini 2.5 Flash]
+    Coord -->|Pantry Mutations / Grocery Orders| Fulfill[fulfillment_and_pantry_executor\nGemini 4 Hydrogen]
     Fulfill -->|HITL Pause| HITL{Human Confirmation\nrequire_confirmation / request_confirmation}
 
     Coord -.->|Non-blocking after_run_callback| AsyncMem[AsyncMemoryConsolidator\nBackground Queue · PII Scrub · Vector Upsert]
@@ -108,11 +108,11 @@ Full instructions are in [`deployment/DEPLOY.md`](deployment/DEPLOY.md).
 | | **Explicit JSON Schemas** | Strict Pydantic v2 `extra="forbid"` input/output schemas in [`kitchen_concierge/schemas/models.py`](kitchen_concierge/schemas/models.py) |
 | | **Guided Error Handling** | Structured `ToolErrorResponse` (`recovery_instructions`, `suggested_next_tools`) in every tool + plugin-level `on_tool_error_callback` safety net |
 | **2. Context & Memory** | **Robust System Instructions** | Versioned `GLOBAL_KITCHEN_CONSTITUTION` & specialist prompts in [`kitchen_concierge/prompts/constitution.py`](kitchen_concierge/prompts/constitution.py) |
-| | **History Compaction** | ADK `EventsCompactionConfig` (sliding window + token threshold + Flash `LlmEventSummarizer`) & `ContextCacheConfig` in [`kitchen_concierge/agent.py`](kitchen_concierge/agent.py) |
+| | **History Compaction** | ADK `EventsCompactionConfig` (sliding window + token threshold + `gemini-4-hydrogen` `LlmEventSummarizer`) plus Gemini 4 automatic implicit caching in [`kitchen_concierge/agent.py`](kitchen_concierge/agent.py) |
 | | **Persistent Session State** | ADK `DatabaseSessionService` ([`session_factory.py`](kitchen_concierge/memory/session_factory.py)), SQLite/Firestore `PantryRepository` ([`pantry_store.py`](kitchen_concierge/memory/pantry_store.py)), and `CulinaryVectorMemoryService` / `VertexAiMemoryBankService` ([`vector_memory.py`](kitchen_concierge/memory/vector_memory.py)) |
 | | **Async Memory Operations** | Non-blocking `asyncio.Queue` background worker in [`async_consolidator.py`](kitchen_concierge/memory/async_consolidator.py) triggered via `AsyncMemoryConsolidationPlugin` and `schedule_async_preference_consolidation` |
 | **3. Orchestration & Logic** | **Multi-Agent Patterns** | Coordinator (`LlmAgent`) → `SequentialAgent` (`pantry_and_constraint_analyst` → `LoopAgent` [`executive_chef_planner`, `culinary_safety_and_feasibility_critic`]) + `fulfillment_and_pantry_executor` in [`kitchen_concierge/agents/sub_agents.py`](kitchen_concierge/agents/sub_agents.py) |
-| | **Strategic Model Routing** | `ModelRouter` ([`model_router.py`](kitchen_concierge/routing/model_router.py)) routing Flash for routing/extraction/critic/compaction and Pro for complex culinary planning + dynamic escalation |
+| | **Strategic Model Routing** | `ModelRouter` ([`model_router.py`](kitchen_concierge/routing/model_router.py)) routing across the Gemini 4 family (`gemini-4-hydrogen` `LOW` thinking for routing/extraction/critic/compaction, `gemini-4-neon` `MEDIUM` thinking for culinary planning, dynamic escalation to `gemini-4-carbon` `HIGH` thinking) |
 | | **Guardrails & Policy Plugins** | `KitchenPolicyGuardrailPlugin` ([`guardrails.py`](kitchen_concierge/plugins/guardrails.py)) + deterministic `validate_recipe_allergens_and_time_budget` self-eval critic loop + Model Armor hook |
 | | **Human-in-the-Loop Hooks** | `ResumabilityConfig(is_resumable=True)`, `FunctionTool(..., require_confirmation=True)` for grocery orders & expired cleanup, dynamic threshold confirmation for bulk pantry deductions, and `tool_context.request_confirmation()` |
 | **4. Observability & Tracing** | **Structured JSON Logging** | `structlog` GCP-compatible JSON logs with `severity`, `trace_id`, `span_id` in [`kitchen_concierge/observability/logging.py`](kitchen_concierge/observability/logging.py) (zero bare `print()`) |

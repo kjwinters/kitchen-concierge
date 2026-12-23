@@ -77,6 +77,11 @@ resource "google_cloud_run_v2_service" "kitchen_concierge" {
       }
 
       env {
+        name  = "MODEL_FRONTIER"
+        value = var.model_frontier
+      }
+
+      env {
         name  = "MAX_GROCERY_ORDER_USD"
         value = tostring(var.max_grocery_order_usd)
       }

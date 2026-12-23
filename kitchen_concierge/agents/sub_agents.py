@@ -1,19 +1,18 @@
-"""Multi-agent ADK orchestration patterns: Coordinator -> Sequential -> Critique Loop.
+"""Multi-agent ADK orchestration patterns powered by the Gemini 4 model family.
 
 Architecture:
-    kitchen_concierge_coordinator (LlmAgent, Gemini Flash)
+    kitchen_concierge_coordinator (LlmAgent, Gemini 4 Hydrogen — LOW thinking)
       ├── meal_planning_pipeline (SequentialAgent)
-      │     ├── pantry_and_constraint_analyst (LlmAgent, Gemini Flash)
+      │     ├── pantry_and_constraint_analyst (LlmAgent, Gemini 4 Hydrogen — LOW thinking)
       │     └── recipe_design_and_critique_loop (LoopAgent, max_iterations=2)
-      │           ├── executive_chef_planner (LlmAgent, Gemini Pro — Reasoning tier)
-      │           └── culinary_safety_and_feasibility_critic (LlmAgent, Gemini Flash — Critic tier)
-      └── fulfillment_and_pantry_executor (LlmAgent, Gemini Flash — HITL-gated mutations)
+      │           ├── executive_chef_planner (LlmAgent, Gemini 4 Neon — MEDIUM thinking)
+      │           └── culinary_safety_and_feasibility_critic (LlmAgent, Gemini 4 Hydrogen — LOW thinking)
+      └── fulfillment_and_pantry_executor (LlmAgent, Gemini 4 Hydrogen — LOW thinking, HITL-gated)
 """
 
 from __future__ import annotations
 
 from google.adk.agents import LlmAgent, LoopAgent, SequentialAgent
-from google.genai import types
 
 from kitchen_concierge.prompts.constitution import (
     COORDINATOR_INSTRUCTION,
@@ -46,7 +45,7 @@ from kitchen_concierge.tools.recipe_tools import (
 
 
 def build_pantry_analyst(router: ModelRouter | None = None) -> LlmAgent:
-    """Build Stage 1 specialist (Gemini Flash) analyzing pantry stock, allergies, and time."""
+    """Build Stage 1 specialist (Gemini 4 Hydrogen) analyzing pantry stock, allergies, and time."""
     active_router = router or get_model_router()
     decision = active_router.select_model_for_task("pantry_lookup")
     return LlmAgent(
@@ -62,12 +61,12 @@ def build_pantry_analyst(router: ModelRouter | None = None) -> LlmAgent:
             retrieve_household_culinary_memory,
         ],
         output_key="pantry_analysis",
-        generate_content_config=types.GenerateContentConfig(temperature=0.1),
+        generate_content_config=active_router.build_generate_content_config(decision.selected_tier),
     )
 
 
 def build_recipe_critique_loop(router: ModelRouter | None = None) -> LoopAgent:
-    """Build Stage 2 Critique-and-Refine Loop (Gemini Pro Chef + Gemini Flash Safety Critic)."""
+    """Build Stage 2 Critique-and-Refine Loop (Gemini 4 Neon Chef + Gemini 4 Hydrogen Critic)."""
     active_router = router or get_model_router()
     planner_decision = active_router.select_model_for_task("meal_planning")
     critic_decision = active_router.select_model_for_task("safety_critic")
@@ -76,13 +75,15 @@ def build_recipe_critique_loop(router: ModelRouter | None = None) -> LoopAgent:
         name="executive_chef_planner",
         model=planner_decision.model_name,
         description=(
-            "Gemini Pro culinary planner optimizing recipes, substitutions, and parallel "
+            "Gemini 4 Neon culinary planner optimizing recipes, substitutions, and parallel "
             "prep schedules to fit exact on-hand ingredients and time budgets."
         ),
         instruction=EXECUTIVE_CHEF_PLANNER_INSTRUCTION,
         tools=[search_recipes_by_time_and_pantry],
         output_key="draft_recipe",
-        generate_content_config=types.GenerateContentConfig(temperature=0.4),
+        generate_content_config=active_router.build_generate_content_config(
+            planner_decision.selected_tier
+        ),
     )
 
     safety_critic = LlmAgent(
@@ -99,7 +100,9 @@ def build_recipe_critique_loop(router: ModelRouter | None = None) -> LoopAgent:
             approve_recipe_and_exit_critique_loop,
         ],
         output_key="critic_feedback",
-        generate_content_config=types.GenerateContentConfig(temperature=0.0),
+        generate_content_config=active_router.build_generate_content_config(
+            critic_decision.selected_tier
+        ),
     )
 
     return LoopAgent(
@@ -148,7 +151,7 @@ def build_fulfillment_executor(router: ModelRouter | None = None) -> LlmAgent:
             clear_expired_pantry_items_tool,
             submit_grocery_delivery_order_tool,
         ],
-        generate_content_config=types.GenerateContentConfig(temperature=0.1),
+        generate_content_config=active_router.build_generate_content_config(decision.selected_tier),
     )
 
 
@@ -175,5 +178,5 @@ def build_kitchen_concierge_coordinator(router: ModelRouter | None = None) -> Ll
             build_meal_planning_pipeline(active_router),
             build_fulfillment_executor(active_router),
         ],
-        generate_content_config=types.GenerateContentConfig(temperature=0.2),
+        generate_content_config=active_router.build_generate_content_config(TaskTier.FAST),
     )

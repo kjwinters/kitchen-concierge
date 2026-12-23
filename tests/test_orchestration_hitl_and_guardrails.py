@@ -30,7 +30,11 @@ def test_multi_agent_architecture_and_model_routing(isolated_runtime: AppSetting
     coordinator = adk_app.root_agent
 
     assert isinstance(coordinator, LlmAgent)
-    assert coordinator.model == isolated_runtime.model_fast
+    assert coordinator.model == "gemini-4-hydrogen"
+    assert coordinator.generate_content_config is not None
+    assert coordinator.generate_content_config.temperature is None
+    assert coordinator.generate_content_config.thinking_config is not None
+    assert coordinator.generate_content_config.thinking_config.thinking_level == types.ThinkingLevel.LOW
 
     sub_map = {sub.name: sub for sub in coordinator.sub_agents}
     assert isinstance(sub_map["meal_planning_pipeline"], SequentialAgent)
@@ -38,15 +42,18 @@ def test_multi_agent_architecture_and_model_routing(isolated_runtime: AppSetting
 
     pipeline = sub_map["meal_planning_pipeline"]
     assert pipeline.sub_agents[0].name == "pantry_and_constraint_analyst"
-    assert pipeline.sub_agents[0].model == isolated_runtime.model_fast
+    assert pipeline.sub_agents[0].model == "gemini-4-hydrogen"
 
     critique_loop = pipeline.sub_agents[1]
     assert isinstance(critique_loop, LoopAgent)
     chef, critic = critique_loop.sub_agents
     assert chef.name == "executive_chef_planner"
-    assert chef.model == isolated_runtime.model_reasoning  # Pro for complex planning
+    assert chef.model == "gemini-4-neon"
+    assert chef.generate_content_config.temperature is None
+    assert chef.generate_content_config.thinking_config.thinking_level == types.ThinkingLevel.MEDIUM
     assert critic.name == "culinary_safety_and_feasibility_critic"
-    assert critic.model == isolated_runtime.model_critic  # Flash for fast verification
+    assert critic.model == "gemini-4-hydrogen"
+    assert critic.generate_content_config.thinking_config.thinking_level == types.ThinkingLevel.LOW
 
 
 def test_strategic_model_router_dynamic_escalation(isolated_runtime: AppSettings) -> None:
@@ -54,20 +61,33 @@ def test_strategic_model_router_dynamic_escalation(isolated_runtime: AppSettings
 
     fast_decision = router.select_model_for_task("pantry_lookup")
     assert fast_decision.selected_tier == TaskTier.FAST
-    assert fast_decision.model_name == isolated_runtime.model_fast
+    assert fast_decision.model_name == "gemini-4-hydrogen"
+    assert fast_decision.thinking_level == "LOW"
 
-    pro_decision = router.select_model_for_task("meal_planning")
-    assert pro_decision.selected_tier == TaskTier.REASONING
-    assert pro_decision.model_name == isolated_runtime.model_reasoning
+    neon_decision = router.select_model_for_task("meal_planning")
+    assert neon_decision.selected_tier == TaskTier.REASONING
+    assert neon_decision.model_name == "gemini-4-neon"
+    assert neon_decision.thinking_level == "MEDIUM"
 
-    escalated = router.select_model_for_task(
+    escalated_fast = router.select_model_for_task(
         "pantry_lookup",
         constraint_count=5,
         multi_allergen=True,
         tight_time_budget=True,
     )
-    assert escalated.escalated_to_pro is True
-    assert escalated.model_name == isolated_runtime.model_reasoning
+    assert escalated_fast.escalated is True
+    assert escalated_fast.model_name == "gemini-4-neon"
+
+    escalated_frontier = router.select_model_for_task(
+        "meal_planning",
+        constraint_count=6,
+        multi_allergen=True,
+        tight_time_budget=True,
+    )
+    assert escalated_frontier.escalated is True
+    assert escalated_frontier.selected_tier == TaskTier.FRONTIER
+    assert escalated_frontier.model_name == "gemini-4-carbon"
+    assert escalated_frontier.thinking_level == "HIGH"
 
 
 @pytest.mark.asyncio

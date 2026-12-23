@@ -28,15 +28,21 @@ variable "container_image" {
 }
 
 variable "model_fast" {
-  description = "Gemini model for fast routing, pantry analysis, critic, and compaction tasks."
+  description = "Gemini 4 model for fast routing, pantry analysis, critic, and compaction tasks."
   type        = string
-  default     = "gemini-2.5-flash"
+  default     = "gemini-4-hydrogen"
 }
 
 variable "model_reasoning" {
-  description = "Gemini model for multi-constraint recipe planning and substitution reasoning."
+  description = "Gemini 4 model for multi-constraint recipe planning and substitution reasoning."
   type        = string
-  default     = "gemini-2.5-pro"
+  default     = "gemini-4-neon"
+}
+
+variable "model_frontier" {
+  description = "Gemini 4 frontier model for high-complexity dynamic escalations."
+  type        = string
+  default     = "gemini-4-carbon"
 }
 
 variable "max_grocery_order_usd" {

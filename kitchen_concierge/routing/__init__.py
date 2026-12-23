@@ -1,4 +1,4 @@
-"""Strategic Gemini model routing (Flash for fast/critic tasks, Pro for complex reasoning)."""
+"""Strategic Gemini 4 model routing (Hydrogen for fast tasks, Neon for planning, Carbon for escalations)."""
 
 from kitchen_concierge.routing.model_router import (
     ModelRouter,

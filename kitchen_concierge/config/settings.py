@@ -59,22 +59,26 @@ class AppSettings(BaseSettings):
         description="Google Cloud Secret Manager secret ID for the ADK session database URL.",
     )
 
-    # Strategic Model Routing
+    # Strategic Model Routing (Gemini 4 Family)
     model_fast: str = Field(
-        default="gemini-2.5-flash",
-        description="Low-latency Gemini model for routing, extraction, and tool orchestration.",
+        default="gemini-4-hydrogen",
+        description="Fast, cost-efficient Gemini 4 model for routing, extraction, and tool orchestration.",
     )
     model_reasoning: str = Field(
-        default="gemini-2.5-pro",
-        description="High-reasoning Gemini model for multi-constraint recipe planning & substitutions.",
+        default="gemini-4-neon",
+        description="Frontier Gemini 4 reasoning model for multi-constraint recipe planning & substitutions.",
+    )
+    model_frontier: str = Field(
+        default="gemini-4-carbon",
+        description="Strongest deliberate Gemini 4 model used when ModelRouter escalates high-complexity tasks.",
     )
     model_critic: str = Field(
-        default="gemini-2.5-flash",
-        description="Fast verification model for allergen, safety, and time-budget self-evaluation.",
+        default="gemini-4-hydrogen",
+        description="Fast Gemini 4 model for allergen, safety, and time-budget self-evaluation.",
     )
     model_summarizer: str = Field(
-        default="gemini-2.5-flash",
-        description="Cost-efficient Gemini model for ADK event history compaction summaries.",
+        default="gemini-4-hydrogen",
+        description="Cost-efficient Gemini 4 model for ADK event history compaction summaries.",
     )
 
     # Context Compaction & Caching
@@ -98,15 +102,22 @@ class AppSettings(BaseSettings):
         ge=1,
         description="Number of newest raw events preserved verbatim on token-based compaction.",
     )
+    enable_explicit_context_cache: bool = Field(
+        default=False,
+        description=(
+            "Explicit ContextCacheConfig toggle. Gemini 4 models use automatic implicit caching "
+            "(95% discount on prompts >= 4,096 tokens) and reject explicit cachedContents."
+        ),
+    )
     context_cache_min_tokens: int = Field(
-        default=2_048,
+        default=4_096,
         ge=256,
-        description="Minimum prompt token count before Gemini context caching activates.",
+        description="Minimum prompt token count before explicit context caching activates (legacy models).",
     )
     context_cache_ttl_seconds: int = Field(
         default=1_800,
         ge=60,
-        description="TTL in seconds for cached context prefixes.",
+        description="TTL in seconds for explicit cached context prefixes (legacy models).",
     )
 
     # Persistence & Long-Term Memory

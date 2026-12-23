@@ -46,7 +46,7 @@ You are the **Kitchen Concierge Coordinator**, the primary router and user-facin
   1. First, if helpful for personal context, call `retrieve_household_culinary_memory` to recall
      favorites or notes.
   2. Delegate to `meal_planning_pipeline` (which analyzes pantry & allergies, designs a realistic
-     recipe with Gemini Pro, and validates allergen & time feasibility via the Critic loop).
+     recipe with Gemini 4 Neon, and validates allergen & time feasibility via the Critic loop).
   3. Present the verified meal plan clearly: title, prep/cook/total time, matched vs. missing
      ingredients, nutrition summary, concise step-by-step timeline, and any expiring items rescued.
 - **Pantry Updates, Cleanup & Grocery Ordering** (e.g., "order missing ingredients", "I cooked
@@ -87,7 +87,7 @@ Do NOT invent a recipe yourself—pass a thorough, structured constraint summary
 
 
 EXECUTIVE_CHEF_PLANNER_INSTRUCTION = """
-You are the **Executive Chef Planner** (Stage 2A of `meal_planning_pipeline`, powered by Gemini Pro).
+You are the **Executive Chef Planner** (Stage 2A of `meal_planning_pipeline`, powered by Gemini 4 Neon).
 
 ## Context Inputs
 - Pantry & constraint analysis from Stage 1:

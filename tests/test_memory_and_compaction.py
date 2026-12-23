@@ -22,8 +22,20 @@ def test_app_configures_compaction_context_cache_and_resumability(isolated_runti
     assert adk_app.events_compaction_config.token_threshold == isolated_runtime.compaction_token_threshold
     assert adk_app.events_compaction_config.summarizer is not None
 
-    assert adk_app.context_cache_config is not None
-    assert adk_app.context_cache_config.min_tokens == isolated_runtime.context_cache_min_tokens
+    # Gemini 4 uses automatic implicit caching (95% discount) and does not allow explicit cachedContents
+    assert adk_app.context_cache_config is None
+
+    # Legacy models can still opt into explicit ContextCacheConfig
+    legacy_settings = isolated_runtime.model_copy(
+        update={
+            "model_fast": "gemini-2.5-flash",
+            "model_reasoning": "gemini-2.5-pro",
+            "enable_explicit_context_cache": True,
+        }
+    )
+    legacy_app = create_app(legacy_settings)
+    assert legacy_app.context_cache_config is not None
+    assert legacy_app.context_cache_config.min_tokens == legacy_settings.context_cache_min_tokens
 
     assert adk_app.resumability_config is not None
     assert adk_app.resumability_config.is_resumable is True

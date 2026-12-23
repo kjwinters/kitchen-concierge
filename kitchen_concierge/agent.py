@@ -50,10 +50,17 @@ def create_app(settings: AppSettings | None = None) -> App:
         ),
     )
 
-    context_cache_config = ContextCacheConfig(
-        min_tokens=cfg.context_cache_min_tokens,
-        ttl_seconds=cfg.context_cache_ttl_seconds,
-        cache_intervals=10,
+    uses_gemini_4 = cfg.model_fast.startswith("gemini-4") or cfg.model_reasoning.startswith(
+        "gemini-4"
+    )
+    context_cache_config = (
+        ContextCacheConfig(
+            min_tokens=cfg.context_cache_min_tokens,
+            ttl_seconds=cfg.context_cache_ttl_seconds,
+            cache_intervals=10,
+        )
+        if cfg.enable_explicit_context_cache and not uses_gemini_4
+        else None
     )
 
     return App(
