@@ -35,8 +35,8 @@ class AppSettings(BaseSettings):
         description="GCP project ID used for Secret Manager, Cloud DLP, Cloud Trace, and Firestore.",
     )
     google_cloud_location: str = Field(
-        default="us-central1",
-        description="Default GCP region for Vertex AI and managed services.",
+        default="global",
+        description="Vertex AI location for Gemini 4 inference (global, us, or eu).",
     )
     google_genai_use_vertexai: bool = Field(
         default=False,
